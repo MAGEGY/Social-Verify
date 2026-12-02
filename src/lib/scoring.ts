@@ -35,18 +35,70 @@ export function phoneInHay(hay: string, phone: string): boolean {
   // only full-length numbers count: a 9-digit national-significant match also
   // hits financial figures, postal codes and IDs — far too collision-prone
   if (p.length < 10) return false;
-  return digitsOnly(hay).includes(p);
+  return digitRunsPresent(hay, [p]);
+}
+
+/** characters that legitimately separate digit groups inside one written phone number */
+const PHONE_GAP = /^[\s+().\-–—]*$/;
+
+interface DigitSegment {
+  digits: string;
+  /** offsets in `digits` where a contiguous run starts */
+  starts: number[];
+}
+
+/**
+ * Digit runs of the text grouped into segments: runs separated only by
+ * phone-style characters (spaces, dashes, parens…) belong together, because
+ * "+966 59 368 1400" is one number written with gaps. Any other character
+ * (letters, commas, colons) breaks the segment, so "maxspeed, 30" can never
+ * fuse with "ref 593681400" into a phantom phone number.
+ */
+function digitSegments(hay: string): DigitSegment[] {
+  const runs = [...hay.matchAll(/\d+/g)];
+  const segments: DigitSegment[] = [];
+  let seg: DigitSegment | null = null;
+  for (let i = 0; i < runs.length; i++) {
+    const start = runs[i]!.index ?? 0;
+    if (i > 0) {
+      const prev = runs[i - 1]!;
+      const gap = hay.slice(prev.index + prev[0].length, start);
+      if (!PHONE_GAP.test(gap)) seg = null;
+    }
+    if (!seg) {
+      seg = { digits: '', starts: [] };
+      segments.push(seg);
+    }
+    seg.starts.push(seg.digits.length);
+    seg.digits += runs[i]![0];
+  }
+  return segments;
+}
+
+/** a variant matches when it appears starting exactly at a digit-run boundary */
+function digitRunsPresent(hay: string, variants: string[]): boolean {
+  const segments = digitSegments(hay);
+  return variants.some((v) => {
+    if (v.length < 10) return false;
+    return segments.some((s) => {
+      let i = s.digits.indexOf(v);
+      while (i !== -1) {
+        if (s.starts.includes(i)) return true;
+        i = s.digits.indexOf(v, i + 1);
+      }
+      return false;
+    });
+  });
 }
 
 /**
  * Does the searched phone appear in the text? Matches only full written forms:
- * international (+966 59 368 1400 → 966593681400) or national with trunk
- * (0593681400). Trailing-digit heuristics are gone — they matched amounts,
- * postal codes and IDs, producing confident nonsense.
+ * international (+966 59 368 1400) or national with trunk (0593681400), taken
+ * from the parsed variants. Trailing-digit heuristics are gone — they matched
+ * amounts, postal codes and IDs, producing confident nonsense.
  */
 function phoneMatchesHay(hay: string, ctx: IdentityContext): boolean {
-  const hayDigits = digitsOnly(hay);
-  if (ctx.phoneDigits?.length) return ctx.phoneDigits.some((v) => v.length >= 10 && hayDigits.includes(v));
+  if (ctx.phoneDigits?.length) return digitRunsPresent(hay, ctx.phoneDigits);
   return Boolean(ctx.phone) && phoneInHay(hay, ctx.phone!);
 }
 
