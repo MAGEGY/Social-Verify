@@ -147,7 +147,7 @@ export function candidateName(title: string): string | undefined {
   return t;
 }
 
-function inferName(items: Collected[], cards: IdentityCard[], input?: SearchInput): string | undefined {
+function inferName(items: Collected[], cards: IdentityCard[], input?: SearchInput, handle?: string): string | undefined {
   const counts = new Map<string, { name: string; n: number }>();
   const add = (name: string | undefined, weight: number) => {
     if (!name) return;
@@ -156,12 +156,16 @@ function inferName(items: Collected[], cards: IdentityCard[], input?: SearchInpu
     entry.n += weight;
     counts.set(key, entry);
   };
+  const wanted = handle?.toLowerCase();
   for (const c of cards) add(candidateName(c.name), 4);
   for (const c of items) {
     const url = safeUrl(c.raw.url);
     if (!url) continue;
     if (detectPlatform(url)) {
-      add(candidateName(c.raw.title), c.via === 'profile' || c.verified ? 3 : 1.5);
+      // a profile carrying the exact handle the user searched is strong corroboration
+      const uname = PLATFORMS[detectPlatform(url)!].extractUsername(url)?.toLowerCase();
+      const strong = c.via === 'profile' || c.verified || (Boolean(wanted) && uname === wanted);
+      add(candidateName(c.raw.title), strong ? 3 : 1.5);
     } else if (input && (c.via === 'phone' || c.via === 'email')) {
       // directory / classifieds hits live off-platform — only trust the title when
       // the searched contact detail actually appears in the result text
@@ -319,7 +323,7 @@ export async function runVerification(input: SearchInput): Promise<VerificationR
   absorb(mergeDirect(direct1.filter((d): d is DirectOutput => Boolean(d))));
 
   // Phase 2: expand across every platform by name (given or inferred)
-  const inferredName = input.name ? undefined : inferName(collected, cards, input);
+  const inferredName = input.name ? undefined : inferName(collected, cards, input, handle);
   const effectiveName = input.name ?? inferredName;
   let images: ImageResult[] = [];
   if (effectiveName) {
