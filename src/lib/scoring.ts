@@ -7,6 +7,8 @@ export interface IdentityContext {
   username?: string;
   email?: string;
   phone?: string;
+  /** digit-strings of every full written form of the phone (e164, national with trunk) */
+  phoneDigits?: string[];
 }
 
 export function normalizeText(s: string): string {
@@ -30,15 +32,22 @@ export function digitsOnly(s: string): string {
 
 export function phoneInHay(hay: string, phone: string): boolean {
   const p = digitsOnly(phone);
-  if (p.length < 7) return false;
+  // only full-length numbers count: a 9-digit national-significant match also
+  // hits financial figures, postal codes and IDs — far too collision-prone
+  if (p.length < 10) return false;
+  return digitsOnly(hay).includes(p);
+}
+
+/**
+ * Does the searched phone appear in the text? Matches only full written forms:
+ * international (+966 59 368 1400 → 966593681400) or national with trunk
+ * (0593681400). Trailing-digit heuristics are gone — they matched amounts,
+ * postal codes and IDs, producing confident nonsense.
+ */
+function phoneMatchesHay(hay: string, ctx: IdentityContext): boolean {
   const hayDigits = digitsOnly(hay);
-  if (hayDigits.includes(p)) return true;
-  // compare on trailing significant digits so the national (0100…) and
-  // international (+20 100…) written forms of the same line match each other
-  for (const len of [10, 9, 8]) {
-    if (p.length > len && hayDigits.includes(p.slice(-len))) return true;
-  }
-  return false;
+  if (ctx.phoneDigits?.length) return ctx.phoneDigits.some((v) => v.length >= 10 && hayDigits.includes(v));
+  return Boolean(ctx.phone) && phoneInHay(hay, ctx.phone!);
 }
 
 const resultHay = (r: NormalizedResult) => normalizeText(`${r.title} ${r.snippet} ${r.url}`);
@@ -75,8 +84,8 @@ export function identityConfidence(r: NormalizedResult, ctx: IdentityContext, vi
 
   // an exact quoted email/phone search hit is a strong signal even if the snippet hides it
   if (via === 'email' && ctx.email) base = Math.max(base, hay.includes(ctx.email.toLowerCase()) ? 0.9 : 0.6);
-  if (via === 'phone' && ctx.phone) {
-    if (phoneInHay(hay, ctx.phone)) base = Math.max(base, 0.85);
+  if (via === 'phone' && (ctx.phoneDigits?.length || ctx.phone)) {
+    if (phoneMatchesHay(hay, ctx)) base = Math.max(base, 0.85);
     // a quoted ("exact") engine hit means the digits are on the page even when the
     // snippet doesn't show them (bios, PDFs) — trust that. An unquoted hit proves
     // nothing: engines fuzzy-match digit groups and return pure noise.
@@ -89,7 +98,7 @@ export function identityConfidence(r: NormalizedResult, ctx: IdentityContext, vi
 export function contactInResult(r: NormalizedResult, ctx: IdentityContext): { phone: boolean; email: boolean } {
   const hay = resultHay(r);
   return {
-    phone: Boolean(ctx.phone) && phoneInHay(hay, ctx.phone!),
+    phone: Boolean(ctx.phoneDigits?.length || ctx.phone) && phoneMatchesHay(hay, ctx),
     email: Boolean(ctx.email) && hay.includes(ctx.email!.toLowerCase()),
   };
 }

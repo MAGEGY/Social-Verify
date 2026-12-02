@@ -162,7 +162,7 @@ export function candidateName(title: string): string | undefined {
   return t;
 }
 
-function inferName(items: Collected[], cards: IdentityCard[], input?: SearchInput, handle?: string): string | undefined {
+function inferName(items: Collected[], cards: IdentityCard[], input?: SearchInput, handle?: string, phoneDigits?: string[]): string | undefined {
   const counts = new Map<string, { name: string; n: number }>();
   const add = (name: string | undefined, weight: number) => {
     if (!name) return;
@@ -185,8 +185,7 @@ function inferName(items: Collected[], cards: IdentityCard[], input?: SearchInpu
       // directory / classifieds hits live off-platform — only trust the title when
       // the searched contact detail actually appears in the result text
       const probe = { title: c.raw.title, snippet: c.raw.snippet ?? '', url: c.raw.url } as unknown as Parameters<typeof contactInResult>[0];
-      const hit = contactInResult(probe, { phone: input.phone, email: input.email });
-      if (hit.phone || hit.email) add(candidateName(c.raw.title), 2);
+      const hit = contactInResult(probe, { phone: input.phone, email: input.email, phoneDigits });      if (hit.phone || hit.email) add(candidateName(c.raw.title), 2);
     }
   }
   // don't pivot the whole search on a single weak mention: a wrong inferred name
@@ -276,6 +275,11 @@ export async function runVerification(input: SearchInput): Promise<VerificationR
   const provs = getProviders();
   const profile = parseProfileInput(input.username);
   const handle = profile.handle ?? emailHandle(input.email);
+  // full-length digit forms of the phone for honest contact matching
+  // (e164 and national-with-trunk only — short forms collide with amounts, IDs, postal codes)
+  const phoneDigits = input.phone
+    ? [...new Set(phoneVariants(input.phone).map(digitsOnly))].filter((v) => v.length >= 10)
+    : [];
   const budget = maxQueries();
   const collected: Collected[] = [];
   const cards: IdentityCard[] = [];
@@ -339,7 +343,7 @@ export async function runVerification(input: SearchInput): Promise<VerificationR
   absorb(mergeDirect(direct1.filter((d): d is DirectOutput => Boolean(d))));
 
   // Phase 2: expand across every platform by name (given or inferred)
-  const inferredName = input.name ? undefined : inferName(collected, cards, input, handle);
+  const inferredName = input.name ? undefined : inferName(collected, cards, input, handle, phoneDigits);
   const effectiveName = input.name ?? inferredName;
   let images: ImageResult[] = [];
   if (effectiveName) {
@@ -363,7 +367,7 @@ export async function runVerification(input: SearchInput): Promise<VerificationR
     images = imgs ?? [];
   }
 
-  const ctx: IdentityContext = { name: effectiveName, username: handle, email: input.email, phone: input.phone };
+  const ctx: IdentityContext = { name: effectiveName, username: handle, email: input.email, phone: input.phone, phoneDigits };
   const byPlatform = new Map<PlatformId, NormalizedResult[]>();
   const seenUrls = new Set<string>();
   const usernames: Partial<Record<PlatformId, string>> = {};
@@ -385,7 +389,7 @@ export async function runVerification(input: SearchInput): Promise<VerificationR
       // they are worth showing as references
       if (c.via === 'phone' || c.via === 'email') {
         const probe = { title: c.raw.title, snippet: c.raw.snippet ?? '', url: c.raw.url } as unknown as Parameters<typeof contactInResult>[0];
-        const hit = contactInResult(probe, { phone: input.phone, email: input.email });
+        const hit = contactInResult(probe, { phone: input.phone, email: input.email, phoneDigits });
         if ((hit.phone || hit.email) && mentions.length < 8) {
           if (hit.phone) phoneFound = true;
           if (hit.email) emailFound = true;
