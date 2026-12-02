@@ -95,6 +95,14 @@ function emailHandle(email?: string): string | undefined {
   return local;
 }
 
+/** normalize 00 / 011 international dialing prefixes to the + form */
+function toE164ish(raw: string, d: string): string | undefined {
+  if (raw.startsWith('+')) return raw;
+  if (/^00\d{9,}$/.test(d)) return `+${d.slice(2)}`; // 00 international prefix (most of the world)
+  if (/^011\d{9,}$/.test(d)) return `+${d.slice(3)}`; // 011 international prefix (US/Canada)
+  return undefined;
+}
+
 export function phoneVariants(phone: string): string[] {
   const raw = clean(phone);
   const out = new Set<string>();
@@ -107,26 +115,31 @@ export function phoneVariants(phone: string): string[] {
   add(raw.startsWith('+') ? `+${d}` : d);
   // the many ways people actually publish a number: international spaced,
   // national format with trunk prefix, bare national digits…
+  const e164ish = toE164ish(raw, d);
   const parsed =
+    (e164ish ? parsePhoneNumberFromString(e164ish) : undefined) ??
     parsePhoneNumberFromString(raw) ??
     (raw.startsWith('+') ? undefined : parsePhoneNumberFromString(`+${d}`));
   if (parsed?.isValid()) {
-    add(parsed.number); // +201001234567
-    add(parsed.formatInternational()); // +20 100 123 4567
-    add(parsed.formatNational()); // 0100 123 4567
-    add(parsed.nationalNumber); // 1001234567
-    add(parsed.formatNational().replace(/[^\d]/g, '')); // 01001234567
+    add(parsed.number); // +966541198180
+    add(parsed.formatInternational()); // +966 54 119 8180
+    add(parsed.formatNational()); // 054 119 8180
+    add(parsed.nationalNumber); // 541198180
+    add(parsed.formatNational().replace(/[^\d]/g, '')); // 0541198180
   }
-  return [...out].slice(0, 6);
+  return [...out].slice(0, 7);
 }
 
 /** country/type facts about the input phone, for the report header */
 export function phoneInfo(phone?: string): { country?: string; type?: string } | undefined {
   if (!phone) return undefined;
-  const d = digitsOnly(phone);
+  const raw = clean(phone);
+  const d = digitsOnly(raw);
+  const e164ish = toE164ish(raw, d);
   const parsed =
-    parsePhoneNumberFromString(clean(phone)) ??
-    (clean(phone).startsWith('+') ? undefined : parsePhoneNumberFromString(`+${d}`));
+    (e164ish ? parsePhoneNumberFromString(e164ish) : undefined) ??
+    parsePhoneNumberFromString(raw) ??
+    (raw.startsWith('+') ? undefined : parsePhoneNumberFromString(`+${d}`));
   if (!parsed?.isValid()) return undefined;
   return { country: parsed.country, type: parsed.getType()?.toLowerCase().replace(/_/g, ' ') };
 }
