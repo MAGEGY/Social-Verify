@@ -1,3 +1,4 @@
+import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 import { PLATFORM_LIST, PLATFORMS } from './platforms';
 import { getProviders, type ImageResult } from './providers';
 import {
@@ -94,8 +95,38 @@ function emailHandle(email?: string): string | undefined {
 
 export function phoneVariants(phone: string): string[] {
   const raw = clean(phone);
+  const out = new Set<string>();
+  const add = (v?: string) => {
+    if (v && digitsOnly(v).length >= 7) out.add(v);
+  };
+  // however the user typed it
+  add(raw);
   const d = digitsOnly(raw);
-  return [...new Set([raw, raw.startsWith('+') ? `+${d}` : d])].filter((v) => digitsOnly(v).length >= 7);
+  add(raw.startsWith('+') ? `+${d}` : d);
+  // the many ways people actually publish a number: international spaced,
+  // national format with trunk prefix, bare national digits…
+  const parsed =
+    parsePhoneNumberFromString(raw) ??
+    (raw.startsWith('+') ? undefined : parsePhoneNumberFromString(`+${d}`));
+  if (parsed?.isValid()) {
+    add(parsed.number); // +201001234567
+    add(parsed.formatInternational()); // +20 100 123 4567
+    add(parsed.formatNational()); // 0100 123 4567
+    add(parsed.nationalNumber); // 1001234567
+    add(parsed.formatNational().replace(/[^\d]/g, '')); // 01001234567
+  }
+  return [...out].slice(0, 6);
+}
+
+/** country/type facts about the input phone, for the report header */
+export function phoneInfo(phone?: string): { country?: string; type?: string } | undefined {
+  if (!phone) return undefined;
+  const d = digitsOnly(phone);
+  const parsed =
+    parsePhoneNumberFromString(clean(phone)) ??
+    (clean(phone).startsWith('+') ? undefined : parsePhoneNumberFromString(`+${d}`));
+  if (!parsed?.isValid()) return undefined;
+  return { country: parsed.country, type: parsed.getType()?.toLowerCase().replace(/_/g, ' ') };
 }
 
 const NAME_STOP =
@@ -108,10 +139,13 @@ export function candidateName(title: string): string | undefined {
   if (!t || t.length > 40 || NAME_STOP.test(t)) return undefined;
   const words = t.split(/\s+/);
   if (words.length < 2 || words.length > 4 || !words.every((w) => NAME_WORD.test(w))) return undefined;
+  // people's names are capitalized in page titles; all-lowercase latin strings are
+  // almost always businesses, spam directories or keyword junk ("bank of america …")
+  if (/[a-z]/.test(t) && !/[A-Z]/.test(t)) return undefined;
   return t;
 }
 
-function inferName(items: Collected[], cards: IdentityCard[]): string | undefined {
+function inferName(items: Collected[], cards: IdentityCard[], input?: SearchInput): string | undefined {
   const counts = new Map<string, { name: string; n: number }>();
   const add = (name: string | undefined, weight: number) => {
     if (!name) return;
@@ -123,10 +157,23 @@ function inferName(items: Collected[], cards: IdentityCard[]): string | undefine
   for (const c of cards) add(candidateName(c.name), 4);
   for (const c of items) {
     const url = safeUrl(c.raw.url);
-    if (!url || !detectPlatform(url)) continue;
-    add(candidateName(c.raw.title), c.via === 'profile' || c.verified ? 3 : 1);
+    if (!url) continue;
+    if (detectPlatform(url)) {
+      add(candidateName(c.raw.title), c.via === 'profile' || c.verified ? 3 : 1.5);
+    } else if (input && (c.via === 'phone' || c.via === 'email')) {
+      // directory / classifieds hits live off-platform — only trust the title when
+      // the searched contact detail actually appears in the result text
+      const probe = { title: c.raw.title, snippet: c.raw.snippet ?? '', url: c.raw.url } as unknown as Parameters<typeof contactInResult>[0];
+      const hit = contactInResult(probe, { phone: input.phone, email: input.email });
+      if (hit.phone || hit.email) add(candidateName(c.raw.title), 2);
+    }
   }
-  return [...counts.values()].sort((a, b) => b.n - a.n)[0]?.name;
+  // don't pivot the whole search on a single weak mention: a wrong inferred name
+  // produces confident-looking matches for the wrong person — worse than no answer.
+  // weight 3+ means a verified/first-party hit, a user-supplied profile, or
+  // corroboration from at least two independent sources.
+  const best = [...counts.values()].sort((a, b) => b.n - a.n)[0];
+  return best && best.n >= 3 ? best.name : undefined;
 }
 
 function pivotQueries(input: SearchInput, profile: ParsedProfile, handle?: string): PlannedQuery[] {
@@ -136,8 +183,15 @@ function pivotQueries(input: SearchInput, profile: ParsedProfile, handle?: strin
     qs.push({ q: `"${e}"`, via: 'email' }, { q: `"${e}" site:facebook.com`, via: 'email' });
   }
   if (input.phone) {
-    for (const v of phoneVariants(input.phone)) qs.push({ q: `"${v}"`, via: 'phone' });
-    qs.push({ q: `"${clean(input.phone)}" site:facebook.com`, via: 'phone' });
+    const variants = phoneVariants(input.phone);
+    for (const v of variants) qs.push({ q: `"${v}"`, via: 'phone' });
+    // unquoted passes: search engines tokenize digit groups, so these survive
+    // dashes/spaces written differently than our quoted variants. Noise is
+    // filtered later — non-platform results are dropped unless the digits appear.
+    for (const v of variants.slice(0, 2)) qs.push({ q: v, via: 'phone' });
+    // facebook keeps phone numbers out of search indexing, but business pages
+    // and posts sometimes still carry them — use the most common written form
+    qs.push({ q: `"${variants[1] ?? variants[0] ?? clean(input.phone)}" site:facebook.com`, via: 'phone' });
   }
   if (handle) {
     const targets = PLATFORM_LIST.filter((p) => p.id !== profile.platform && p.id !== 'github').slice(
@@ -262,7 +316,7 @@ export async function runVerification(input: SearchInput): Promise<VerificationR
   absorb(mergeDirect(direct1.filter((d): d is DirectOutput => Boolean(d))));
 
   // Phase 2: expand across every platform by name (given or inferred)
-  const inferredName = input.name ? undefined : inferName(collected, cards);
+  const inferredName = input.name ? undefined : inferName(collected, cards, input);
   const effectiveName = input.name ?? inferredName;
   let images: ImageResult[] = [];
   if (effectiveName) {
@@ -331,7 +385,7 @@ export async function runVerification(input: SearchInput): Promise<VerificationR
   const matches: PlatformMatch[] = [...byPlatform.entries()]
     .map(([platform, results]) => {
       results.sort((a, b) => Number(b.verified) - Number(a.verified) || b.confidence - a.confidence);
-      const top = results.slice(0, 4);
+      const top = results.slice(0, 8);
       return { platform, results: top, bestConfidence: Math.max(...top.map((r) => r.confidence)) };
     })
     .sort((a, b) => b.bestConfidence - a.bestConfidence);
@@ -466,6 +520,7 @@ export async function runVerification(input: SearchInput): Promise<VerificationR
     signals: { phoneFound, emailFound, usernameConsistent, verifiedLinks, usernames },
     providersUsed: [...providersUsed],
     webSearch: provs.length > 0,
+    phoneInfo: phoneInfo(input.phone),
     queriesUsed: used,
     totalRawResults: collected.length,
     searchedAt: new Date().toISOString(),

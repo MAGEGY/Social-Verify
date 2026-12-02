@@ -84,6 +84,8 @@ export interface VerificationReport {
   providersUsed: string[];
   /** false when no web-search API key is configured (only first-party APIs were used) */
   webSearch: boolean;
+  /** parsed facts about the input phone number, when valid */
+  phoneInfo?: { country?: string; type?: string };
   queriesUsed: number;
   totalRawResults: number;
   searchedAt: string;

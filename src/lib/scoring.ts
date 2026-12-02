@@ -32,7 +32,13 @@ export function phoneInHay(hay: string, phone: string): boolean {
   const p = digitsOnly(phone);
   if (p.length < 7) return false;
   const hayDigits = digitsOnly(hay);
-  return hayDigits.includes(p) || hayDigits.includes(p.slice(-9));
+  if (hayDigits.includes(p)) return true;
+  // compare on trailing significant digits so the national (0100…) and
+  // international (+20 100…) written forms of the same line match each other
+  for (const len of [10, 9, 8]) {
+    if (p.length > len && hayDigits.includes(p.slice(-len))) return true;
+  }
+  return false;
 }
 
 const resultHay = (r: NormalizedResult) => normalizeText(`${r.title} ${r.snippet} ${r.url}`);
