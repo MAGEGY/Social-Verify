@@ -152,6 +152,42 @@ const GLYPHS: Record<PlatformId, Glyph> = {
     bg: '#0A0A0A',
     text: 'dev',
   },
+  steam: {
+    bg: '#171A21',
+    svg: (
+      <svg viewBox="0 0 24 24" className="size-5" fill="white">
+        <circle cx="15.5" cy="8.5" r="3" />
+        <circle cx="8" cy="16.5" r="2" />
+        <path d="M12 2C6.5 2 2 6.3 2 11.8l4.4 1.8c.6-.4 1.4-.7 2.2-.7l3.3-4.7v-.1c0-2 1.7-3.7 3.7-3.7s3.7 1.7 3.7 3.7-1.7 3.7-3.7 3.7h-.1L11 15.1c0 .1.1.3.1.4 0 1.7-1.4 3-3 3-1.5 0-2.7-1-3-2.4L2 14.7C3 18.9 7 22 12 22c5.5 0 10-4.5 10-10S17.5 2 12 2z" />
+      </svg>
+    ),
+  },
+  lastfm: {
+    bg: '#D51007',
+    text: 'as',
+  },
+  goodreads: {
+    bg: '#382110',
+    text: 'g',
+  },
+  letterboxd: {
+    bg: '#202026',
+    svg: (
+      <svg viewBox="0 0 24 24" className="size-5">
+        <circle cx="7" cy="12" r="3.2" fill="#00E054" />
+        <circle cx="12" cy="12" r="3.2" fill="#40BCF4" />
+        <circle cx="17" cy="12" r="3.2" fill="#FF8000" />
+      </svg>
+    ),
+  },
+  keybase: {
+    bg: '#FF6F00',
+    text: 'kb',
+  },
+  xing: {
+    bg: '#006567',
+    text: 'X',
+  },
 };
 
 export function PlatformIcon({ platform, size = 'md' }: { platform: PlatformId; size?: 'md' | 'sm' }) {

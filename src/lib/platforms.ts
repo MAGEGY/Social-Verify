@@ -50,7 +50,7 @@ export const PLATFORMS: Record<PlatformId, PlatformDef> = {
       if (!s) return false;
       if (s === 'profile.php' && u.searchParams.get('id')) return true;
       if (s.startsWith('pfbid')) return true;
-      if (['watch', 'groups', 'events', 'marketplace', 'reels', 'reel', 'photo', 'story', 'stories', 'hashtag', 'share', 'gaming', 'permalink', 'notes', 'people', 'pages', 'search', 'login'].includes(s)) return false;
+      if (['watch', 'groups', 'events', 'marketplace', 'reels', 'reel', 'photo', 'story', 'stories', 'hashtag', 'share', 'gaming', 'permalink', 'notes', 'people', 'pages', 'search', 'login', 'fb-answers', 'help', 'policies', 'business', 'about'].includes(s)) return false;
       if (['posts', 'photos', 'videos'].includes(seg(u, 1) ?? '')) return false;
       return true;
     },
@@ -209,8 +209,17 @@ export const PLATFORMS: Record<PlatformId, PlatformDef> = {
     color: '#FFFC00',
     weight: 0.7,
     priority: 12,
-    extractUsername: (u) => (seg(u) === 'add' ? seg(u, 1) : undefined),
-    isProfile: (u) => seg(u) === 'add' && Boolean(seg(u, 1)),
+    extractUsername: (u) => {
+      const s = seg(u);
+      if (s === 'add') return seg(u, 1);
+      return s?.startsWith('@') ? s.slice(1) : undefined;
+    },
+    isProfile: (u) => {
+      const s = seg(u);
+      if (s === 'add') return Boolean(seg(u, 1));
+      // indexed profile URLs are snapchat.com/@handle; /spotlight and /story are content
+      return Boolean(s?.startsWith('@')) && !['spotlight', 'story', 'discover'].includes(seg(u, 1) ?? '');
+    },
   },
   twitch: {
     id: 'twitch',
@@ -433,6 +442,78 @@ export const PLATFORMS: Record<PlatformId, PlatformDef> = {
       const s = seg(u);
       return Boolean(s) && !['t', 'top', 'search', 'about', 'faq', 'settings', 'enter', 'readinglist', 'notifications'].includes(s!);
     },
+  },
+  steam: {
+    id: 'steam',
+    label: 'Steam',
+    domain: 'steamcommunity.com',
+    color: '#171A21',
+    weight: 0.4,
+    priority: 29,
+    extractUsername: (u) => (seg(u) === 'id' || seg(u) === 'profiles' ? seg(u, 1) : undefined),
+    isProfile: (u) => (seg(u) === 'id' || seg(u) === 'profiles') && Boolean(seg(u, 1)),
+  },
+  lastfm: {
+    id: 'lastfm',
+    label: 'Last.fm',
+    domain: 'last.fm',
+    color: '#D51007',
+    weight: 0.4,
+    priority: 30,
+    extractUsername: (u) => (seg(u) === 'user' ? seg(u, 1) : undefined),
+    isProfile: (u) => seg(u) === 'user' && Boolean(seg(u, 1)),
+  },
+  goodreads: {
+    id: 'goodreads',
+    label: 'Goodreads',
+    domain: 'goodreads.com',
+    color: '#382110',
+    weight: 0.4,
+    priority: 31,
+    extractUsername: (u) => (seg(u) === 'user' && seg(u, 1) === 'show' ? seg(u, 2) : undefined),
+    isProfile: (u) => seg(u) === 'user' && seg(u, 1) === 'show' && Boolean(seg(u, 2)),
+  },
+  letterboxd: {
+    id: 'letterboxd',
+    label: 'Letterboxd',
+    domain: 'letterboxd.com',
+    color: '#00E054',
+    weight: 0.4,
+    priority: 32,
+    extractUsername: (u) => {
+      const s = seg(u);
+      return s && !['film', 'films', 'director', 'actor', 'writer', 'list', 'lists', 'search', 'about', 'journal', 'news', 'popular', 'genre', 'studio', 'season', 'year'].includes(s) ? s : undefined;
+    },
+    isProfile: (u) => {
+      const s = seg(u);
+      return Boolean(s) && !seg(u, 1) && !['film', 'films', 'director', 'actor', 'writer', 'list', 'lists', 'search', 'about', 'journal', 'news', 'popular', 'genre', 'studio', 'season', 'year'].includes(s!);
+    },
+  },
+  keybase: {
+    id: 'keybase',
+    label: 'Keybase',
+    domain: 'keybase.io',
+    color: '#FF6F00',
+    weight: 0.4,
+    priority: 33,
+    extractUsername: (u) => {
+      const s = seg(u);
+      return s && !['download', 'teams', 'docs', 'blog', 'api', 'terms', 'privacy'].includes(s) ? s : undefined;
+    },
+    isProfile: (u) => {
+      const s = seg(u);
+      return Boolean(s) && !seg(u, 1) && !['download', 'teams', 'docs', 'blog', 'api', 'terms', 'privacy'].includes(s!);
+    },
+  },
+  xing: {
+    id: 'xing',
+    label: 'Xing',
+    domain: 'xing.com',
+    color: '#006567',
+    weight: 0.4,
+    priority: 34,
+    extractUsername: (u) => (seg(u) === 'profile' ? seg(u, 1) : undefined),
+    isProfile: (u) => seg(u) === 'profile' && Boolean(seg(u, 1)),
   },
 };
 

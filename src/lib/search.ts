@@ -226,14 +226,18 @@ function pivotQueries(input: SearchInput, profile: ParsedProfile, handle?: strin
 
 function nameQueries(name: string, skip: Set<PlatformId>): PlannedQuery[] {
   const n = clean(name);
-  return PLATFORM_LIST.filter((p) => !skip.has(p.id)).map((p) => ({
+  const qs: PlannedQuery[] = PLATFORM_LIST.filter((p) => !skip.has(p.id)).map((p) => ({
     q: `"${n}" site:${p.domain}`,
     via: 'name' as const,
   }));
+  // Facebook hides personal profiles behind login walls, but its public people
+  // directory (facebook.com/public/…) is indexed and lists profile links
+  if (!skip.has('facebook')) qs.push({ q: `"${n}" site:facebook.com/public`, via: 'name' });
+  return qs;
 }
 
 function maxQueries(): number {
-  const max = Number(process.env.MAX_QUERIES ?? 32);
+  const max = Number(process.env.MAX_QUERIES ?? 40);
   return Number.isFinite(max) && max > 0 ? max : 20;
 }
 

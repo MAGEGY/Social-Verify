@@ -26,7 +26,13 @@ export type PlatformId =
   | 'substack'
   | 'quora'
   | 'aboutme'
-  | 'devto';
+  | 'devto'
+  | 'steam'
+  | 'lastfm'
+  | 'goodreads'
+  | 'letterboxd'
+  | 'keybase'
+  | 'xing';
 
 export type MatchVia = 'name' | 'username' | 'phone' | 'email' | 'profile';
 
