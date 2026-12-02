@@ -8,6 +8,8 @@ export interface Collected {
   raw: ProviderResult;
   via: MatchVia;
   provider: string;
+  /** the query was an exact ("quoted") match */
+  exact?: boolean;
   /** confirmed by a first-party source (e.g. account linked on its own profile) */
   verified?: boolean;
 }

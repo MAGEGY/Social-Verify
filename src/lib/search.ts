@@ -34,6 +34,8 @@ import type {
 interface PlannedQuery {
   q: string;
   via: MatchVia;
+  /** the query is an exact "quoted" match — engine hits can be trusted even when the snippet hides the match */
+  exact?: boolean;
 }
 
 interface ParsedProfile {
@@ -203,14 +205,15 @@ function pivotQueries(input: SearchInput, profile: ParsedProfile, handle?: strin
   }
   if (input.phone) {
     const variants = phoneVariants(input.phone);
-    for (const v of variants) qs.push({ q: `"${v}"`, via: 'phone' });
+    for (const v of variants) qs.push({ q: `"${v}"`, via: 'phone', exact: true });
     // unquoted passes: search engines tokenize digit groups, so these survive
-    // dashes/spaces written differently than our quoted variants. Noise is
-    // filtered later — non-platform results are dropped unless the digits appear.
+    // dashes/spaces written differently than our quoted variants. They also
+    // return pure noise — kept only because a hit can still carry the digits,
+    // which is checked before anything is shown.
     for (const v of variants.slice(0, 2)) qs.push({ q: v, via: 'phone' });
     // facebook keeps phone numbers out of search indexing, but business pages
     // and posts sometimes still carry them — use the most common written form
-    qs.push({ q: `"${variants[1] ?? variants[0] ?? clean(input.phone)}" site:facebook.com`, via: 'phone' });
+    qs.push({ q: `"${variants[1] ?? variants[0] ?? clean(input.phone)}" site:facebook.com`, via: 'phone', exact: true });
   }
   if (handle) {
     const targets = PLATFORM_LIST.filter((p) => p.id !== profile.platform && p.id !== 'github').slice(
@@ -290,7 +293,7 @@ export async function runVerification(input: SearchInput): Promise<VerificationR
         return provider.search(q.q).then(
           (results) => {
             providersUsed.add(provider.id);
-            return results.map((raw): Collected => ({ raw, via: q.via, provider: provider.id }));
+            return results.map((raw): Collected => ({ raw, via: q.via, provider: provider.id, exact: q.exact }));
           },
           (e: unknown) => {
             console.warn(`[${provider.id}] query failed:`, e instanceof Error ? e.message : e);
@@ -364,6 +367,7 @@ export async function runVerification(input: SearchInput): Promise<VerificationR
   const byPlatform = new Map<PlatformId, NormalizedResult[]>();
   const seenUrls = new Set<string>();
   const usernames: Partial<Record<PlatformId, string>> = {};
+  const mentions: VerificationReport['mentions'] = [];
   let phoneFound = false;
   let emailFound = false;
   let verifiedLinks = 0;
@@ -375,7 +379,21 @@ export async function runVerification(input: SearchInput): Promise<VerificationR
     if (seenUrls.has(dedupeKey)) continue;
     seenUrls.add(dedupeKey);
     const platform = detectPlatform(url);
-    if (!platform) continue;
+    if (!platform) {
+      // off-platform pages (directories, classifieds, PDFs) don't count as
+      // social matches, but when the searched contact detail really appears
+      // they are worth showing as references
+      if (c.via === 'phone' || c.via === 'email') {
+        const probe = { title: c.raw.title, snippet: c.raw.snippet ?? '', url: c.raw.url } as unknown as Parameters<typeof contactInResult>[0];
+        const hit = contactInResult(probe, { phone: input.phone, email: input.email });
+        if ((hit.phone || hit.email) && mentions.length < 8) {
+          if (hit.phone) phoneFound = true;
+          if (hit.email) emailFound = true;
+          mentions.push({ url: c.raw.url, title: c.raw.title || c.raw.url, snippet: c.raw.snippet ?? '', provider: c.provider, via: c.via });
+        }
+      }
+      continue;
+    }
     const nr: NormalizedResult = {
       platform,
       url: c.raw.url,
@@ -386,6 +404,7 @@ export async function runVerification(input: SearchInput): Promise<VerificationR
       confidence: 0,
       provider: c.provider,
       via: c.via,
+      viaExact: c.exact,
       verified: Boolean(c.verified),
     };
     nr.confidence = identityConfidence(nr, ctx, c.via);
@@ -537,6 +556,7 @@ export async function runVerification(input: SearchInput): Promise<VerificationR
       },
     ],
     matches,
+    mentions,
     cards,
     photos,
     signals: { phoneFound, emailFound, usernameConsistent, verifiedLinks, usernames },

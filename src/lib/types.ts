@@ -48,6 +48,8 @@ export interface NormalizedResult {
   confidence: number; // 0..1 identity relevance
   provider: string;
   via: MatchVia;
+  /** the query that found this was an exact ("quoted") match */
+  viaExact?: boolean;
   /** confirmed by a first-party source (Gravatar verified account, GitHub linked account) */
   verified: boolean;
 }
@@ -90,6 +92,8 @@ export interface VerificationReport {
   grade: 'high' | 'medium' | 'low' | 'none';
   breakdown: ScoreBreakdownItem[];
   matches: PlatformMatch[];
+  /** off-platform pages where the searched phone/email actually appears (directories, listings, PDFs) */
+  mentions: { url: string; title: string; snippet: string; provider: string; via: MatchVia }[];
   cards: IdentityCard[];
   photos: { url: string; source: string; link?: string }[];
   signals: {

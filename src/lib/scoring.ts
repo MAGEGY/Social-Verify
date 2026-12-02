@@ -75,7 +75,13 @@ export function identityConfidence(r: NormalizedResult, ctx: IdentityContext, vi
 
   // an exact quoted email/phone search hit is a strong signal even if the snippet hides it
   if (via === 'email' && ctx.email) base = Math.max(base, hay.includes(ctx.email.toLowerCase()) ? 0.9 : 0.6);
-  if (via === 'phone' && ctx.phone) base = Math.max(base, phoneInHay(hay, ctx.phone) ? 0.85 : 0.55);
+  if (via === 'phone' && ctx.phone) {
+    if (phoneInHay(hay, ctx.phone)) base = Math.max(base, 0.85);
+    // a quoted ("exact") engine hit means the digits are on the page even when the
+    // snippet doesn't show them (bios, PDFs) — trust that. An unquoted hit proves
+    // nothing: engines fuzzy-match digit groups and return pure noise.
+    else if (r.viaExact) base = Math.max(base, 0.6);
+  }
 
   return Math.min(1, base);
 }

@@ -81,6 +81,10 @@ function reportMarkdown(report: VerificationReport): string {
     report.signals.usernameConsistent && 'consistent handle across platforms',
   ].filter(Boolean);
   lines.push('', '## Signals', ...(signals.length ? signals.map((s) => `- ${s}`) : ['- none']));
+  if (report.mentions.length) {
+    lines.push('', '## Other public mentions');
+    for (const m of report.mentions) lines.push(`- [${m.title}](${m.url}) — ${m.provider}`);
+  }
   if (report.cards.length) {
     lines.push('', '## Identity cards');
     for (const c of report.cards) lines.push(`- [${c.name} — ${c.source}](${c.url ?? ''})${c.location ? ` — ${c.location}` : ''}`);
@@ -349,6 +353,32 @@ function ResultsView({ report, onNewSearch }: { report: VerificationReport; onNe
         </section>
       )}
 
+      {report.mentions.length > 0 && (
+        <section className="rounded-2xl border border-slate-800 bg-slate-900/60">
+          <header className="border-b border-slate-800 px-5 py-4">
+            <h3 className="font-semibold text-slate-100">Other public mentions</h3>
+            <div className="text-xs text-slate-500">
+              Pages outside social networks where the searched {report.query.phone ? 'phone number' : 'email'} actually appears
+            </div>
+          </header>
+          <ul className="divide-y divide-slate-800/70">
+            {report.mentions.map((m) => (
+              <li key={m.url} className="px-5 py-3">
+                <a
+                  href={m.url}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="line-clamp-1 text-sm text-indigo-300 hover:text-indigo-200 hover:underline"
+                >
+                  {m.title}
+                </a>
+                {m.snippet && <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">{m.snippet}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {report.matches.length > 0 ? (
         <div className="space-y-4">
           {report.matches.map((m) => (
@@ -357,10 +387,14 @@ function ResultsView({ report, onNewSearch }: { report: VerificationReport; onNe
         </div>
       ) : (
         <section className="rounded-2xl border border-dashed border-slate-700 p-10 text-center">
-          <div className="text-slate-400">No public matches found.</div>
+          <div className="text-slate-400">
+            {report.query.phone && !report.query.name && !report.query.email && !report.query.username
+              ? 'This phone number does not appear in any public web source.'
+              : 'No public matches found.'}
+          </div>
           <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
             {report.query.phone && !report.query.name && !report.query.email
-              ? 'Phone numbers only appear in public results when the owner published them — a business page, classified ad or public directory. Adding a name or email makes a big difference.'
+              ? 'The number was searched in every common written form (international, national, with and without the country code). Private numbers that were never published on a website, business page or directory leave no public trace — adding a name or email makes a big difference.'
               : 'Try another identifier — a full name, email, or a Facebook / Instagram profile link gives much stronger results.'}
           </p>
         </section>
