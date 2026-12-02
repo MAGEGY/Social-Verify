@@ -13,6 +13,8 @@ export interface PlatformDef {
   priority: number;
   /** extract the profile handle from a URL, if the URL points at a profile */
   extractUsername: (url: URL) => string | undefined;
+  /** true when the URL is a person's profile page rather than a post/video/pin/board */
+  isProfile: (url: URL) => boolean;
 }
 
 const seg = (url: URL, i = 0): string | undefined =>
@@ -41,7 +43,16 @@ export const PLATFORMS: Record<PlatformId, PlatformDef> = {
       const s = seg(u);
       if (!s || s === 'profile.php' || s.startsWith('pfbid') || s === 'people' || s === 'pages') return undefined;
       if (u.searchParams.get('id')) return undefined;
-      return notReserved(u, new Set(['watch', 'groups', 'events', 'marketplace', 'reels', 'photo', 'story', 'hashtag', 'share', 'gaming', 'permalink', 'notes']));
+      return notReserved(u, new Set(['watch', 'groups', 'events', 'marketplace', 'reels', 'reel', 'photo', 'story', 'stories', 'hashtag', 'share', 'gaming', 'permalink', 'notes']));
+    },
+    isProfile: (u) => {
+      const s = seg(u);
+      if (!s) return false;
+      if (s === 'profile.php' && u.searchParams.get('id')) return true;
+      if (s.startsWith('pfbid')) return true;
+      if (['watch', 'groups', 'events', 'marketplace', 'reels', 'reel', 'photo', 'story', 'stories', 'hashtag', 'share', 'gaming', 'permalink', 'notes', 'people', 'pages', 'search', 'login'].includes(s)) return false;
+      if (['posts', 'photos', 'videos'].includes(seg(u, 1) ?? '')) return false;
+      return true;
     },
   },
   instagram: {
@@ -53,6 +64,10 @@ export const PLATFORMS: Record<PlatformId, PlatformDef> = {
     priority: 2,
     extractUsername: (u) =>
       notReserved(u, new Set(['p', 'reel', 'reels', 'explore', 'accounts', 'stories', 'tv', 'directory', 'web', 'legal', 'developer', 'emoji', 'emailunsubscribe'])),
+    isProfile: (u) => {
+      const s = seg(u);
+      return Boolean(s) && !['p', 'reel', 'reels', 'explore', 'accounts', 'stories', 'tv', 'directory', 'web', 'legal', 'developer'].includes(s!);
+    },
   },
   x: {
     id: 'x',
@@ -63,6 +78,11 @@ export const PLATFORMS: Record<PlatformId, PlatformDef> = {
     priority: 3,
     extractUsername: (u) =>
       notReserved(u, new Set(['i', 'intent', 'status', 'hashtag', 'explore', 'notifications', 'messages', 'compose', 'search'])),
+    isProfile: (u) => {
+      const s = seg(u);
+      if (!s || ['i', 'intent', 'status', 'hashtag', 'explore', 'notifications', 'messages', 'compose', 'search', 'home', 'settings'].includes(s)) return false;
+      return (seg(u, 1) ?? 'profile') !== 'status';
+    },
   },
   linkedin: {
     id: 'linkedin',
@@ -72,6 +92,7 @@ export const PLATFORMS: Record<PlatformId, PlatformDef> = {
     weight: 1,
     priority: 4,
     extractUsername: (u) => (seg(u) === 'in' ? seg(u, 1) : undefined),
+    isProfile: (u) => seg(u) === 'in' && Boolean(seg(u, 1)) && !['posts', 'recent-activity', 'details'].includes(seg(u, 2) ?? ''),
   },
   tiktok: {
     id: 'tiktok',
@@ -83,6 +104,10 @@ export const PLATFORMS: Record<PlatformId, PlatformDef> = {
     extractUsername: (u) => {
       const s = seg(u);
       return s?.startsWith('@') ? s.slice(1) : undefined;
+    },
+    isProfile: (u) => {
+      const s = seg(u);
+      return Boolean(s?.startsWith('@')) && !['video', 'photo', 'playlist'].includes(seg(u, 1) ?? '');
     },
   },
   youtube: {
@@ -98,6 +123,12 @@ export const PLATFORMS: Record<PlatformId, PlatformDef> = {
       if (s === 'c' || s === 'user') return seg(u, 1);
       return undefined;
     },
+    isProfile: (u) => {
+      const s = seg(u);
+      if (!s) return false;
+      if (s.startsWith('@')) return !['watch', 'playlist', 'shorts', 'results', 'feed'].includes(seg(u, 1) ?? '');
+      return ['c', 'channel', 'user'].includes(s);
+    },
   },
   github: {
     id: 'github',
@@ -108,6 +139,11 @@ export const PLATFORMS: Record<PlatformId, PlatformDef> = {
     priority: 7,
     extractUsername: (u) =>
       notReserved(u, new Set(['topics', 'orgs', 'features', 'pricing', 'marketplace', 'trending', 'collections', 'events', 'explore', 'notifications', 'gist', 'apps', 'security', 'enterprise', 'customer-stories', 'sponsors', 'readme'])),
+    isProfile: (u) => {
+      const s = seg(u);
+      if (!s || seg(u, 1)) return false;
+      return !['topics', 'orgs', 'features', 'pricing', 'marketplace', 'trending', 'collections', 'events', 'explore', 'notifications', 'gist', 'apps', 'security', 'enterprise', 'customer-stories', 'sponsors', 'readme', 'about', 'login', 'search'].includes(s);
+    },
   },
   reddit: {
     id: 'reddit',
@@ -120,6 +156,7 @@ export const PLATFORMS: Record<PlatformId, PlatformDef> = {
       const s = seg(u);
       return s === 'u' || s === 'user' ? seg(u, 1) : undefined;
     },
+    isProfile: (u) => ['u', 'user'].includes(seg(u) ?? '') && Boolean(seg(u, 1)),
   },
   pinterest: {
     id: 'pinterest',
@@ -130,6 +167,11 @@ export const PLATFORMS: Record<PlatformId, PlatformDef> = {
     priority: 9,
     extractUsername: (u) =>
       notReserved(u, new Set(['pin', 'ideas', 'today', 'business', 'categories', 'videos', 'news_hub'])),
+    isProfile: (u) => {
+      const s = seg(u);
+      if (!s || ['pin', 'ideas', 'today', 'business', 'categories', 'videos', 'news_hub', 'search'].includes(s)) return false;
+      return !seg(u, 1); // /user is a profile, /user/board is a board
+    },
   },
   threads: {
     id: 'threads',
@@ -142,6 +184,7 @@ export const PLATFORMS: Record<PlatformId, PlatformDef> = {
       const s = seg(u);
       return s?.startsWith('@') ? s.slice(1) : undefined;
     },
+    isProfile: (u) => Boolean(seg(u)?.startsWith('@')) && (seg(u, 1) ?? 'profile') !== 'post',
   },
 };
 

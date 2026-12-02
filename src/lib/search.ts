@@ -313,6 +313,9 @@ export async function runVerification(input: SearchInput): Promise<VerificationR
       verified: Boolean(c.verified),
     };
     nr.confidence = identityConfidence(nr, ctx, c.via);
+    // posts, videos, pins and boards *mentioning* the person are not their profile —
+    // they still count weakly, but rarely enough to register as a platform match
+    if (!c.verified && c.via !== 'profile' && !PLATFORMS[platform].isProfile(url)) nr.confidence *= 0.45;
     if (c.verified) nr.confidence = Math.max(nr.confidence, 0.95);
     if (nr.confidence < 0.4) continue;
     const contact = contactInResult(nr, ctx);
