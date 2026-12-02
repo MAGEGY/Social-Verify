@@ -7,7 +7,7 @@ import { execSync } from 'node:child_process';
 
 const SERVICE_NAME = 'social-verify';
 const APP_ENV_KEYS = ['SERPER_API_KEY', 'BRAVE_API_KEY', 'GITHUB_TOKEN'];
-const APP_ENV_DEFAULTS = { NODE_VERSION: '22', MAX_QUERIES: '20', RATE_LIMIT_PER_10MIN: '10' };
+const APP_ENV_DEFAULTS = { NODE_VERSION: '22', MAX_QUERIES: '32', RATE_LIMIT_PER_10MIN: '10' };
 
 function loadEnvFile(path) {
   if (!existsSync(path)) return {};

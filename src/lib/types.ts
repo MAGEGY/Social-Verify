@@ -8,7 +8,25 @@ export type PlatformId =
   | 'github'
   | 'reddit'
   | 'pinterest'
-  | 'threads';
+  | 'threads'
+  | 'telegram'
+  | 'snapchat'
+  | 'twitch'
+  | 'medium'
+  | 'bluesky'
+  | 'mastodon'
+  | 'vk'
+  | 'soundcloud'
+  | 'tumblr'
+  | 'vimeo'
+  | 'flickr'
+  | 'dribbble'
+  | 'behance'
+  | 'stackoverflow'
+  | 'substack'
+  | 'quora'
+  | 'aboutme'
+  | 'devto';
 
 export type MatchVia = 'name' | 'username' | 'phone' | 'email' | 'profile';
 

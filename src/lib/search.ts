@@ -2,6 +2,8 @@ import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 import { PLATFORM_LIST, PLATFORMS } from './platforms';
 import { getProviders, type ImageResult } from './providers';
 import {
+  blueskyByHandle,
+  blueskyByName,
   githubByEmail,
   githubByHandle,
   githubByName,
@@ -212,7 +214,7 @@ function nameQueries(name: string, skip: Set<PlatformId>): PlannedQuery[] {
 }
 
 function maxQueries(): number {
-  const max = Number(process.env.MAX_QUERIES ?? 20);
+  const max = Number(process.env.MAX_QUERIES ?? 32);
   return Number.isFinite(max) && max > 0 ? max : 20;
 }
 
@@ -312,6 +314,7 @@ export async function runVerification(input: SearchInput): Promise<VerificationR
     input.email ? gravatarByEmail(input.email) : undefined,
     input.email ? githubByEmail(input.email) : undefined,
     handle ? githubByHandle(handle, Boolean(profile.handle)) : undefined,
+    handle ? blueskyByHandle(handle) : undefined,
   ]);
   absorb(mergeDirect(direct1.filter((d): d is DirectOutput => Boolean(d))));
 
@@ -324,9 +327,10 @@ export async function runVerification(input: SearchInput): Promise<VerificationR
     const imageQuery = `"${clean(effectiveName)}" (site:facebook.com OR site:instagram.com OR site:linkedin.com OR site:x.com)`;
     const wantImages = imageProvider && used < budget;
     if (wantImages) used++;
-    const [, ghName, imgs] = await Promise.all([
+    const [, ghName, bskyName, imgs] = await Promise.all([
       runQueries(nameQueries(effectiveName, new Set(['github']))),
       collected.some((c) => c.provider === 'github-api') ? undefined : githubByName(effectiveName),
+      collected.some((c) => c.provider === 'bluesky-api') ? undefined : blueskyByName(effectiveName),
       wantImages
         ? imageProvider!.searchImages!(imageQuery).catch((e: unknown) => {
             console.warn('[images] failed:', e instanceof Error ? e.message : e);
@@ -335,6 +339,7 @@ export async function runVerification(input: SearchInput): Promise<VerificationR
         : undefined,
     ]);
     if (ghName) absorb(ghName);
+    if (bskyName) absorb(bskyName);
     images = imgs ?? [];
   }
 

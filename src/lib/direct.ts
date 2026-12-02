@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { PLATFORM_LIST } from './platforms';
 import type { ProviderResult } from './providers/types';
 import type { IdentityCard, MatchVia } from './types';
 
@@ -140,10 +141,14 @@ function githubToOutput(u: GithubUser, via: MatchVia, trusted: boolean): DirectO
       verified: trusted && via === 'email',
     },
   ];
-  // accounts the person linked on their own GitHub profile
+  // accounts the person linked on their own GitHub profile — any social platform domain counts
+  const socialDomains = [...new Set([...PLATFORM_LIST.map((p) => p.domain), 'twitter.com', 'telegram.me'])]
+    .join('|')
+    .replace(/\./g, '\\.');
+  const socialBlog = new RegExp(`^(https?:\\/\\/)?([\\w-]+\\.)*(${socialDomains})\\/`, 'i');
   const linked = [
     u.twitter_username && `https://x.com/${u.twitter_username}`,
-    u.blog && /^(https?:\/\/)?([\w-]+\.)*(facebook|instagram|linkedin|x|twitter|tiktok|youtube|threads)\.(com|net)\//i.test(u.blog)
+    u.blog && socialBlog.test(u.blog)
       ? (/^https?:\/\//i.test(u.blog) ? u.blog : `https://${u.blog}`)
       : undefined,
   ].filter((x): x is string => Boolean(x));
@@ -191,6 +196,98 @@ export async function githubByEmail(email: string): Promise<DirectOutput> {
 export async function githubByName(name: string): Promise<DirectOutput> {
   const users = await ghSearch(`"${name.replace(/"/g, '')}" in:name`, 3);
   return merge(users.map((u) => githubToOutput(u, 'name', false)));
+}
+
+/* ------------------------------------------------------------------ Bluesky */
+
+interface BskyActor {
+  did: string;
+  handle: string;
+  displayName?: string;
+  avatar?: string;
+}
+
+const bskyTypeahead = (q: string, limit = 5) =>
+  getJson<{ actors?: BskyActor[] }>(
+    `https://public.api.bsky.app/xrpc/app.bsky.actor.searchActorsTypeahead?q=${encodeURIComponent(q)}&limit=${limit}`,
+  );
+
+/** keyless: resolve a handle to confirm the account exists */
+export async function blueskyByHandle(handle: string): Promise<DirectOutput> {
+  const candidates = handle.includes('.') ? [handle] : [`${handle}.bsky.social`];
+  for (const h of candidates) {
+    const did = await getJson<{ did?: string }>(
+      `https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(h)}`,
+    );
+    if (!did?.did) continue;
+    const actor = (await bskyTypeahead(h, 1))?.actors?.find((a) => a.handle === h);
+    const display = actor?.displayName || h;
+    const url = `https://bsky.app/profile/${h}`;
+    return {
+      items: [
+        {
+          raw: {
+            url,
+            title: `${display} (@${h}) · Bluesky`,
+            snippet: `Bluesky account @${h} resolved via the atproto identity directory.`,
+            thumbnail: actor?.avatar,
+          },
+          via: 'username' as const,
+          provider: 'bluesky-api',
+          verified: true,
+        },
+      ],
+      cards: [
+        {
+          source: 'Bluesky',
+          name: display,
+          avatar: actor?.avatar,
+          url,
+          linkedVia: 'username',
+        },
+      ],
+    };
+  }
+  return EMPTY;
+}
+
+/** keyless: find Bluesky accounts whose display name or handle matches the name */
+export async function blueskyByName(name: string): Promise<DirectOutput> {
+  const data = await bskyTypeahead(name, 5);
+  const toks = name.toLowerCase().split(/\s+/).filter((t) => t.length > 1);
+  if (!toks.length) return EMPTY;
+  const actors = (data?.actors ?? []).filter((a) => {
+    // only trust the display name, not the handle — handles are freely chosen
+    // and "@linus-torvalds" is exactly what an impostor account would pick
+    const dn = (a.displayName ?? '').toLowerCase();
+    return Boolean(dn) && toks.every((t) => dn.includes(t));
+  });
+  if (!actors.length) return EMPTY;
+  const items: Collected[] = actors.map((a) => ({
+    raw: {
+      url: `https://bsky.app/profile/${a.handle}`,
+      title: `${a.displayName || a.handle} (@${a.handle}) · Bluesky`,
+      snippet: 'Bluesky account matched by display name via the public AppView directory.',
+      thumbnail: a.avatar,
+    },
+    via: 'name' as const,
+    provider: 'bluesky-api',
+  }));
+  const best = actors.find((a) => a.displayName) ?? actors[0];
+  return {
+    items,
+    cards: best.displayName
+      ? [
+          {
+            source: 'Bluesky',
+            name: best.displayName!,
+            avatar: best.avatar,
+            url: `https://bsky.app/profile/${best.handle}`,
+            linkedVia: 'name' as const,
+          },
+        ]
+      : [],
+  };
 }
 
 export { merge as mergeDirect };

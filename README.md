@@ -2,8 +2,11 @@
 
 Cross-platform identity verification. Start from **any one detail** — full name, email,
 phone number, or a social profile link / username — and Social Verify finds the matching
-public profiles across Facebook, Instagram, X, LinkedIn, TikTok, YouTube, GitHub, Reddit,
-Pinterest and Threads, then scores how consistently they point to one real person.
+public profiles across 28 networks (Facebook, Instagram, X, LinkedIn, TikTok, YouTube,
+GitHub, Reddit, Pinterest, Threads, Telegram, Snapchat, Twitch, Medium, Bluesky,
+Mastodon, VK, SoundCloud, Tumblr, Vimeo, Flickr, Dribbble, Behance, Stack Overflow,
+Substack, Quora, About.me and DEV), then scores how consistently they point to one
+real person.
 
 ## Data sources
 
@@ -13,6 +16,7 @@ Pinterest and Threads, then scores how consistently they point to one real perso
 | **Brave Search** | `BRAVE_API_KEY` | Independent web index; queries are load-balanced with Serper |
 | **Gravatar** | none | Email → display name, photo, and accounts the owner **verified** on their Gravatar profile |
 | **GitHub API** | none (`GITHUB_TOKEN` optional) | Email / username / name → profile, avatar, linked X account and website |
+| **Bluesky AppView** | none | Name / handle → account, avatar; handles are **resolved** via the atproto directory |
 | Public `og:` tags | none | Profile photos and titles for the links found |
 
 No scraping of logged-in or private content. Google's Custom Search JSON API is closed to
@@ -34,7 +38,6 @@ new customers (shutdown 1 Jan 2027), so it is not used.
    | Verified links (accounts confirmed by Gravatar / GitHub) | 15 |
    | Contact signals (phone / email confirmed) | 15 |
    | Same handle on several platforms | 10 |
-
 ## Run locally
 
 ```bash

@@ -63,6 +63,95 @@ const GLYPHS: Record<PlatformId, Glyph> = {
     bg: '#000000',
     text: '@',
   },
+  telegram: {
+    bg: '#229ED9',
+    svg: (
+      <svg viewBox="0 0 24 24" className="size-5" fill="white">
+        <path d="M21.9 4.6 18.9 19c-.2 1-.8 1.2-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.4-4.9L18.6 6c.4-.3-.1-.5-.6-.2L7.3 12.4l-4.7-1.5c-1-.3-1-1 .2-1.5l18-6.9c.8-.3 1.6.2 1.1 2.1z" />
+      </svg>
+    ),
+  },
+  snapchat: {
+    bg: '#F7F400',
+    text: '👻',
+  },
+  twitch: {
+    bg: '#9146FF',
+    svg: (
+      <svg viewBox="0 0 24 24" className="size-5" fill="white">
+        <path d="M4.3 3 3 6.4v13.9h4.7V23h2.6l2.6-2.6h4L21 16.4V3H4.3zm14.9 12.6-3 3h-4.7l-2.6 2.6v-2.6H5.1V4.7h14.1v10.9zM16.5 7.3v5.2h-1.7V7.3h1.7zm-4.6 0v5.2h-1.7V7.3h1.7z" />
+      </svg>
+    ),
+  },
+  medium: {
+    bg: '#000000',
+    text: 'M',
+  },
+  bluesky: {
+    bg: '#1185FE',
+    svg: (
+      <svg viewBox="0 0 24 24" className="size-5" fill="white">
+        <path d="M5.2 4.1C7.4 5.7 9.8 9 12 12.6c2.2-3.6 4.6-6.9 6.8-8.5C20.4 2.9 22 2.5 22 4.9c0 .5-.3 4-.5 4.6-.6 2-2.7 2.5-4.6 2.2 3.3.6 4.2 2.5 2.4 4.4-3.5 3.7-5-1-6.9-2.4-1.9 1.4-3.4 6.1-6.9 2.4-1.8-1.9-.9-3.8 2.4-4.4-1.9.3-4-.2-4.6-2.2-.2-.6-.5-4.1-.5-4.6 0-2.4 1.6-2 3.2-.8z" />
+      </svg>
+    ),
+  },
+  mastodon: {
+    bg: '#6364FF',
+    text: 'm',
+  },
+  vk: {
+    bg: '#0077FF',
+    text: 'vk',
+  },
+  soundcloud: {
+    bg: '#FF5500',
+    text: '☁',
+  },
+  tumblr: {
+    bg: '#36465D',
+    text: 't',
+  },
+  vimeo: {
+    bg: '#1AB7EA',
+    text: 'v',
+  },
+  flickr: {
+    bg: '#0063DC',
+    svg: (
+      <svg viewBox="0 0 24 24" className="size-5">
+        <circle cx="8" cy="12" r="4" fill="#FF0084" />
+        <circle cx="16.5" cy="12" r="4" fill="#0063DC" />
+      </svg>
+    ),
+  },
+  dribbble: {
+    bg: '#EA4C89',
+    text: 'D',
+  },
+  behance: {
+    bg: '#1769FF',
+    text: 'Bē',
+  },
+  stackoverflow: {
+    bg: '#F48024',
+    text: 'SO',
+  },
+  substack: {
+    bg: '#FF6719',
+    text: '≡',
+  },
+  quora: {
+    bg: '#B92B27',
+    text: 'Q',
+  },
+  aboutme: {
+    bg: '#005A8C',
+    text: 'a.',
+  },
+  devto: {
+    bg: '#0A0A0A',
+    text: 'dev',
+  },
 };
 
 export function PlatformIcon({ platform, size = 'md' }: { platform: PlatformId; size?: 'md' | 'sm' }) {
